@@ -1,0 +1,2 @@
+<%-- <<view>> :Messages (Shared) --%><div id="customer-success" class="max-w-7xl mx-auto mb-6 p-4 bg-emerald-50 border-l-4 border-emerald-500 rounded-xl text-emerald-800 text-sm font-semibold shadow-xs" role="status" hidden></div>
+    <div id="customer-error" class="max-w-7xl mx-auto mb-6 p-4 bg-red-50 border-l-4 border-red-500 rounded-xl text-red-800 text-sm font-semibold shadow-xs" role="alert" hidden></div>

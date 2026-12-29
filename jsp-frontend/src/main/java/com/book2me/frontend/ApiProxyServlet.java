@@ -1,14 +1,12 @@
 package com.book2me.frontend;
 
 import jakarta.servlet.ServletException;
-import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.http.HttpResponse;
 
-@WebServlet(name = "ApiProxyServlet", urlPatterns = "/api/*")
 public final class ApiProxyServlet extends HttpServlet {
     private static final System.Logger LOGGER = System.getLogger(ApiProxyServlet.class.getName());
     private BackendApiClient client;

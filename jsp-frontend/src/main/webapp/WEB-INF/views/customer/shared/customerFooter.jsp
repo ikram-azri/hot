@@ -1,0 +1,1 @@
+<%-- <<view>> :CustomerFooter (Shared) --%><footer class="bg-[#EAEAEA]/40 border-t border-slate-200 py-6 px-8 flex justify-end shrink-0 select-none"><div class="flex items-center gap-1.5 opacity-90"></div></footer>

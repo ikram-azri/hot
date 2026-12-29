@@ -1,0 +1,15 @@
+<%-- <<view>> :BookingDetailForm (Booking) --%><div id="booking-detail-modal" class="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50" role="dialog" aria-modal="true" aria-labelledby="booking-detail-title" hidden>
+        <div class="bg-white rounded-2xl p-6 max-w-lg w-full border border-slate-200 shadow-xl space-y-4">
+          <div class="flex justify-between items-center pb-2 border-b border-slate-100"><h3 id="booking-detail-title" class="text-md font-sans font-bold text-slate-900 tracking-tight">Booking Detailed Information</h3><button type="button" data-action="close-booking-detail" class="p-1 text-slate-400 hover:text-slate-600 transition cursor-pointer" aria-label="Close">&times;</button></div>
+          <div class="divide-y divide-slate-100 text-xs">
+            <div class="py-2.5 grid grid-cols-3 gap-2"><span class="text-slate-400 font-bold uppercase tracking-wider">Booking ID</span><span id="detail-booking-id" class="col-span-2 font-mono font-bold text-indigo-600"></span></div>
+            <div class="py-2.5 grid grid-cols-3 gap-2"><span class="text-slate-400 font-bold uppercase tracking-wider">Room/Hall ID</span><span id="detail-item-id" class="col-span-2 font-mono text-slate-800"></span></div>
+            <div class="py-2.5 grid grid-cols-3 gap-2"><span class="text-slate-400 font-bold uppercase tracking-wider">Reserved Items</span><span id="detail-item-name" class="col-span-2 font-semibold text-slate-900"></span></div>
+            <div class="py-2.5 grid grid-cols-3 gap-2"><span class="text-slate-400 font-bold uppercase tracking-wider">Date</span><span id="detail-booking-dates" class="col-span-2 font-medium text-slate-800"></span></div>
+            <div class="py-2.5 grid grid-cols-3 gap-2"><span class="text-slate-400 font-bold uppercase tracking-wider">Total Price</span><span id="detail-booking-rate" class="col-span-2 font-extrabold text-slate-900"></span></div>
+            <div class="py-2.5 grid grid-cols-3 gap-2"><span class="text-slate-400 font-bold uppercase tracking-wider">Status</span><span id="detail-booking-status" class="col-span-2"></span></div>
+            <div class="py-2.5 grid grid-cols-3 gap-2 items-center"><span class="text-slate-400 font-bold uppercase tracking-wider">Operation</span><span class="col-span-2 flex flex-wrap items-center gap-2"><button type="button" data-action="proceed-payment" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold transition shadow-xs text-[10px]">Proceed Payment</button><button type="button" data-action="cancel-customer-booking" class="px-3 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg font-bold transition text-[10px]">Cancel Booking</button><span data-field="no-operations" class="text-slate-400 italic">No operations available</span></span></div>
+          </div>
+          <div class="pt-2 flex justify-end"><button type="button" data-action="close-booking-detail" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition cursor-pointer">Close View</button></div>
+        </div>
+      </div>

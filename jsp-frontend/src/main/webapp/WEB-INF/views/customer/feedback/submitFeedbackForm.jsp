@@ -1,0 +1,15 @@
+<%-- <<view>> :SubmitFeedbackForm (Feedback) --%><%@ page pageEncoding="UTF-8" %><h2 class="text-2xl font-sans font-bold text-slate-900 tracking-tight flex items-center gap-2"><span class="w-6 h-6 text-indigo-600" aria-hidden="true">✉</span> Feedback</h2>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div class="lg:col-span-1 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs self-start">
+            <h3 class="text-md font-sans font-bold text-slate-800 mb-4">Give your review</h3>
+            <%@ include file="noEligibleStayForm.jsp" %>
+            <form id="feedback-form" data-action="submit-feedback" class="space-y-4">
+              <input type="hidden" name="custID" data-bind="custID"><input type="hidden" name="guestName" data-bind="custName">
+              <div><label for="feedback-booking" class="block text-xs font-bold uppercase text-slate-500 mb-1">Choose booking</label><select id="feedback-booking" name="bookID" required class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:outline-none text-xs font-semibold"><option value="">-- Select Reservation --</option></select></div>
+              <div><label class="block text-xs font-bold uppercase text-slate-500 mb-1">Star Rating</label><div class="flex items-center gap-2" id="feedback-rating"><button type="button" data-action="set-feedback-rating" data-rating="1" class="p-1 transition transform hover:scale-110" aria-label="1 star">☆</button><button type="button" data-action="set-feedback-rating" data-rating="2" class="p-1 transition transform hover:scale-110" aria-label="2 stars">☆</button><button type="button" data-action="set-feedback-rating" data-rating="3" class="p-1 transition transform hover:scale-110" aria-label="3 stars">☆</button><button type="button" data-action="set-feedback-rating" data-rating="4" class="p-1 transition transform hover:scale-110" aria-label="4 stars">☆</button><button type="button" data-action="set-feedback-rating" data-rating="5" class="p-1 transition transform hover:scale-110" aria-label="5 stars">☆</button></div><input type="hidden" name="feedbackRating" value="5"></div>
+              <div><label for="feedback-review" class="block text-xs font-bold uppercase text-slate-500 mb-1">Description review</label><textarea id="feedback-review" name="feedbackReview" rows="4" required placeholder="Write about the room's cleanliness, staff services, facilities..." class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:outline-none text-xs"></textarea></div>
+              <button type="submit" data-action="submit-feedback" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition shadow-xs cursor-pointer">Post Evaluation</button>
+            </form>
+          </div>
+          <%@ include file="feedbackListForm.jsp" %>
+        </div>

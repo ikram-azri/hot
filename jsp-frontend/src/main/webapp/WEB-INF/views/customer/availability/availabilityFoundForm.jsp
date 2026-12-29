@@ -1,0 +1,11 @@
+<%-- <<view>> :AvailabilityFoundForm (Check Availability) --%><%@ page pageEncoding="UTF-8" %><div id="available-items-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+          <%@ include file="noAvailabilityForm.jsp" %>
+          <template id="available-item-template">
+            <article class="bg-white rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition duration-150 border border-slate-200 flex flex-col justify-between" data-item-card>
+              <div class="w-full h-44 relative overflow-hidden border-b border-slate-100 bg-slate-100"><img data-field="image" alt="" class="w-full h-full object-cover transition duration-200 hover:scale-[1.02]"></div>
+              <div class="p-5 flex-1 flex flex-col justify-between space-y-3">
+                <div><div class="flex justify-between items-start mb-1.5"><h3 data-field="title" class="font-sans font-extrabold text-slate-900 text-sm tracking-tight leading-snug"></h3><span data-field="item-id" class="font-mono text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-bold uppercase shrink-0"></span></div><p data-field="description" class="text-xs text-slate-500 leading-relaxed font-normal"></p></div>
+                <div class="pt-2 border-t border-slate-100 space-y-2"><div data-field="availability-error" class="p-2 bg-red-50 border border-red-200 rounded-lg text-red-700 text-[11px] font-semibold leading-normal" hidden>🔴 E1: Selected Room is not available for the chosen date and time.</div><div class="flex justify-between items-end"><div><div class="text-[10px] text-slate-400 font-bold uppercase">Rate</div><span data-field="rate" class="text-sm font-black text-slate-900"></span><span data-field="rate-unit" class="text-[10px] text-slate-400 font-bold"></span><div data-field="total-rate" class="text-[10px] text-indigo-600 font-semibold mt-0.5"></div></div><button type="button" data-action="confirm-booking" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold rounded-lg transition shrink-0 cursor-pointer">Book Now</button></div></div>
+              </div>
+            </article>
+          </template>

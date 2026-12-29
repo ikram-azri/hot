@@ -8,8 +8,8 @@ import java.time.*;
 import java.util.*;
 
 /** JDBC access to the existing UiTM hotel tables and the documented additions tables. */
-final class JsonStore {
-    static final ObjectMapper JSON = new ObjectMapper();
+public final class JsonStore {
+    public static final ObjectMapper JSON = new ObjectMapper();
     private static final Set<String> OPTIONAL_COMPAT_COLUMNS = new HashSet<>(Arrays.asList(
             "checkOutDate", "totalPrice", "startShift", "endShift", "totalHours",
             "leaveStart", "leaveEnd", "attachment", "selfie"));
@@ -38,10 +38,20 @@ final class JsonStore {
     private final Properties config = new Properties();
     private String jdbcUrl;
 
-    void initialize() {
+    public void initialize() {
         try (InputStream in = JsonStore.class.getClassLoader().getResourceAsStream("application.properties")) {
             if (in == null) throw new IllegalStateException("Missing classpath application.properties");
-            config.load(in);
+            Properties loaded = new Properties();
+            loaded.load(in);
+            initialize(loaded);
+        } catch (Exception e) {
+            throw new IllegalStateException("Cannot connect to MySQL: " + e.getMessage(), e);
+        }
+    }
+
+    public void initialize(Properties settings) {
+        try {
+            config.putAll(settings);
             jdbcUrl = "jdbc:mysql://" + required("db.host") + ":" + required("db.port") + "/"
                     + required("db.name") + "?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC"
                     + "&allowPublicKeyRetrieval=" + publicKeyRetrievalSetting();
@@ -214,7 +224,7 @@ final class JsonStore {
         return find(collection, idKey, id) != null;
     }
 
-    List<Map<String, Object>> all(String collection) {
+    public List<Map<String, Object>> all(String collection) {
         Spec spec = specFor(collection);
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection c = connection(); Statement s = c.createStatement();
@@ -262,7 +272,7 @@ final class JsonStore {
         return rows;
     }
 
-    void add(String collection, Map<String, Object> row, String idKey) {
+    public void add(String collection, Map<String, Object> row, String idKey) {
         Spec s = specFor(collection);
         List<String> columns = new ArrayList<>();
         for (String c : s.columns) if (!"invoiveID".equals(c)) columns.add(c);
@@ -278,7 +288,7 @@ final class JsonStore {
         } catch (Exception e) { throw new IllegalStateException(e.getMessage(), e); }
     }
 
-    void save(String collection, Map<String, Object> row, String idKey) {
+    public void save(String collection, Map<String, Object> row, String idKey) {
         Spec s = specFor(collection);
         List<String> columns = new ArrayList<>();
         for (String c : s.columns) if (!c.equals(s.id) && !"invoiveID".equals(c)) columns.add(c);
@@ -293,7 +303,7 @@ final class JsonStore {
         } catch (Exception e) { throw new IllegalStateException(e.getMessage(), e); }
     }
 
-    Map<String, Object> cancelCustomerBooking(String bookId, String customerId, LocalDateTime now) {
+    public Map<String, Object> cancelCustomerBooking(String bookId, String customerId, LocalDateTime now) {
         try (Connection c = connection()) {
             c.setAutoCommit(false);
             try {
@@ -391,7 +401,7 @@ final class JsonStore {
         }
     }
 
-    void delete(String collection, String id) {
+    public void delete(String collection, String id) {
         Spec s = specFor(collection);
         try (Connection c = connection(); PreparedStatement p = c.prepareStatement(
                 "DELETE FROM `" + s.table + "` WHERE `" + s.id + "`=?")) {
@@ -399,7 +409,7 @@ final class JsonStore {
         } catch (Exception e) { throw new IllegalStateException(e.getMessage(), e); }
     }
 
-    Map<String, Object> find(String collection, String idKey, String id) {
+    public Map<String, Object> find(String collection, String idKey, String id) {
         for (Map<String, Object> row : all(collection))
             if (Objects.equals(String.valueOf(row.get(idKey)), id)) return row;
         return null;
@@ -451,7 +461,21 @@ final class JsonStore {
         }
     }
 
-    static LinkedHashMap<String, Object> map(Object... pairs) {
+    public static String nextId(String prefix, List<Map<String, Object>> rows) {
+        long highest = 0;
+        for (Map<String, Object> row : rows) {
+            for (Map.Entry<String, Object> entry : row.entrySet()) {
+                if (!entry.getKey().toLowerCase(Locale.ROOT).endsWith("id")
+                        || !(entry.getValue() instanceof String id)
+                        || !id.startsWith(prefix)) continue;
+                String suffix = id.substring(prefix.length());
+                if (suffix.matches("\\d+")) highest = Math.max(highest, Long.parseLong(suffix));
+            }
+        }
+        return prefix + String.format("%03d", highest + 1);
+    }
+
+    public static LinkedHashMap<String, Object> map(Object... pairs) {
         LinkedHashMap<String, Object> result = new LinkedHashMap<>();
         for (int i = 0; i + 1 < pairs.length; i += 2) result.put(String.valueOf(pairs[i]), pairs[i + 1]);
         return result;

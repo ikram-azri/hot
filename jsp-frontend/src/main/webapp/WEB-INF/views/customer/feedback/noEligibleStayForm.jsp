@@ -1,0 +1,1 @@
+<%-- <<view>> :NoEligibleStayForm (Feedback) --%><div id="feedback-ineligible" class="p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs leading-relaxed" hidden><p class="font-bold mb-1">No past stays available for review</p><p>Only guests with past completed bookings can submit hospitality feedback reviews. Stays can only be reviewed once!</p></div>

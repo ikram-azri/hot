@@ -93,6 +93,7 @@
       initializeStaffPortal();
     } else if (screen === 'admin' && profile) {
       document.querySelectorAll('[data-profile-name]').forEach((node) => { node.textContent = profile.adminName || 'Hotel Admin'; });
+      document.querySelector('#screen-admin [data-tab="dashboard"]')?.click();
       initializeAdminPortal();
     }
     if (screen !== 'staff' && staffClockTimer) {
@@ -807,11 +808,51 @@
       if (empty) empty.classList.toggle('hidden', rows.length > 0);
     };
 
+    const activeBookings = bookings.filter((booking) => {
+      const status = String(booking.displayStatus || booking.bookStatus || '').toLowerCase();
+      const bookingStatus = String(booking.bookStatus || '').toLowerCase();
+      return !bookingStatus.startsWith('cancelled')
+        && !status.startsWith('cancelled')
+        && !['completed', 'timed_out'].includes(status);
+    });
     document.getElementById('admin-metric-active-bookings').textContent =
-      `${bookings.filter((booking) => booking.bookStatus !== 'cancelled').length} active reservations`;
+      `${activeBookings.length} active reservations`;
     document.getElementById('admin-metric-staff').textContent = `${staff.length} Contract Staff`;
     document.getElementById('admin-metric-leaves').textContent =
       `${leaves.filter((leave) => leave.leaveStatus === 'pending').length} requests`;
+    const now = new Date();
+    const todayParts = {};
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kuala_Lumpur', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(now).forEach((part) => { todayParts[part.type] = part.value; });
+    const today = `${todayParts.year}-${todayParts.month}-${todayParts.day}`;
+    const setDashboardList = (id, names, emptyText) => {
+      const list = document.getElementById(id);
+      if (list) {
+        list.innerHTML = names.length
+          ? names.map((name) => `<span class="block">${escapeHtml(name)}</span>`).join('')
+          : `<span class="block text-slate-400 font-medium">${escapeHtml(emptyText)}</span>`;
+      }
+    };
+    document.getElementById('admin-dashboard-total-bookings').textContent = `${bookings.length} Total Bookings`;
+    document.getElementById('admin-dashboard-total-payments').textContent = `${payments.length} Payments Total`;
+    const uniqueStaff = (records) => [...new Map(records.map((record, index) => [
+      record.staffID || record.staffName || `record-${index}`,
+      record
+    ])).values()];
+    const todaySchedules = uniqueStaff(schedules.filter((schedule) => schedule.date === today));
+    document.getElementById('admin-dashboard-on-duty-count').textContent = `${todaySchedules.length} Staff Scheduled`;
+    setDashboardList('admin-dashboard-on-duty-list', todaySchedules.map((schedule) => schedule.staffName), 'No staff scheduled today');
+    const todayAttendance = uniqueStaff(attendance.filter((record) =>
+      record.attendDate === today
+      && record.attendStatus === 'present'
+      && String(record.checkInTime || '').trim()
+      && !String(record.checkInOut || '').trim()));
+    document.getElementById('admin-dashboard-attendance-count').textContent = `${todayAttendance.length} Clocked In`;
+    setDashboardList('admin-dashboard-attendance-list', todayAttendance.map((record) => record.staffName), 'No attendance recorded today');
+    setDashboardList('admin-dashboard-leaves-list',
+      leaves.filter((leave) => leave.leaveStatus === 'pending').map((leave) => leave.staffName),
+      'No pending leave requests');
 
     renderRows('admin-booking-list', 'admin-bookings-empty', bookings.map((booking) => {
       const id = escapeHtml(booking.bookID);
@@ -965,6 +1006,13 @@
 
   async function handleAdminAction(action, button) {
     if (app.dataset.screen !== 'admin') return false;
+    if (action === 'open-admin-dashboard-tab') {
+      const targetTab = [...document.querySelectorAll('#screen-admin nav [data-tab]')]
+        .find((tab) => tab.dataset.tab === button.dataset.targetTab);
+      if (!targetTab) return false;
+      targetTab.click();
+      return true;
+    }
     const bookingId = button.dataset.bookingId || button.closest('[data-booking-row]')?.dataset.bookingRow;
     const scheduleId = button.dataset.scheduleId || button.closest('[data-schedule-row]')?.dataset.scheduleRow;
     const staffId = button.dataset.staffId || button.closest('[data-staff-row]')?.dataset.staffRow;
@@ -1346,7 +1394,13 @@
     const selectedType = document.getElementById('booking-type')?.value || '';
     const items = customerAvailable.filter((item) => bookingType === 'hall' || customerRoomCategory(item.type) === selectedType);
     if (!list || !empty) return;
-    empty.hidden = items.length > 0;
+    const hasAvailableItems = items.some((item) => item.isAvailable);
+    const showList = customerAvailabilitySearched ? hasAvailableItems : true;
+    const showEmpty = customerAvailabilitySearched ? !hasAvailableItems : items.length === 0;
+    list.hidden = !showList;
+    list.classList.toggle('hidden', !showList);
+    empty.hidden = !showEmpty;
+    empty.classList.toggle('hidden', !showEmpty);
     const emptyTitle = document.getElementById('booking-empty-title');
     const emptyHelp = document.getElementById('booking-empty-help');
     if (emptyTitle) emptyTitle.textContent = customerAvailabilitySearched
@@ -1624,7 +1678,13 @@
     const query = new URLSearchParams({ type: kind, date: start });
     if (kind === 'room') query.set('checkOutDate', end);
     const button = document.getElementById('search-availability-button');
+    const checking = document.getElementById('checking-availability');
+    const list = document.getElementById('available-items-list');
+    const empty = document.getElementById('booking-empty-state');
     if (button) { button.disabled = true; button.textContent = 'Searching...'; }
+    if (checking) { checking.hidden = false; checking.classList.remove('hidden'); }
+    if (list) { list.hidden = true; list.classList.add('hidden'); }
+    if (empty) { empty.hidden = true; empty.classList.add('hidden'); }
     try {
       const result = await request(`/api/bookings/check-availability?${query}`);
       customerAvailable = result.available || [];
@@ -1641,6 +1701,7 @@
       customerAvailable = [];
       renderCustomerAvailable();
     } finally {
+      if (checking) { checking.hidden = true; checking.classList.add('hidden'); }
       if (button) { button.disabled = false; button.textContent = 'Search'; }
     }
   }
@@ -2100,6 +2161,10 @@
       scope.querySelectorAll('[data-tab]').forEach((item) => {
         item.classList.toggle('active', item === tab);
         item.setAttribute('aria-selected', item === tab ? 'true' : 'false');
+        if (item.closest('nav')) {
+          if (item === tab) item.setAttribute('aria-current', 'page');
+          else item.removeAttribute('aria-current');
+        }
       });
       scope.querySelectorAll('[data-tab-panel], [data-panel], [data-view]').forEach((panel) => {
         const panelValue = panel.dataset.tabPanel || panel.dataset.panel || panel.dataset.view;
@@ -2118,6 +2183,11 @@
         setCustomerProfileEditMode(false);
         renderCustomerProfile();
         if (value === 'profile') setCustomerProfileView('main');
+      }
+      if (app.dataset.screen === 'admin') {
+        const title = tab.dataset.tabTitle || tab.textContent.trim();
+        const titleHost = document.getElementById('admin-page-title');
+        if (titleHost) titleHost.textContent = title;
       }
       tab.closest('nav')?.querySelectorAll('[data-tab]').forEach((item) => {
         if (app.dataset.screen === 'customer') {

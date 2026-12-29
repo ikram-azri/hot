@@ -1,7 +1,7 @@
 <section id="screen-staff" data-screen-view="staff" hidden>
-<div class="min-h-screen bg-slate-50 flex font-sans antialiased text-slate-850" id="staff-portal">
+<div data-tab-scope class="min-h-screen bg-slate-50 flex font-sans antialiased text-slate-850" id="staff-portal">
   <div id="staff-sidebar-overlay" data-action="close-sidebar" class="fixed inset-0 bg-slate-900/40 z-40 md:hidden transition-opacity hidden"></div>
-  <aside id="staff-sidebar" class="fixed inset-y-0 left-0 bg-slate-950 text-white w-64 z-50 transform -translate-x-full md:transform-none md:opacity-100 md:sticky md:top-0 md:h-screen md:flex flex-col border-r border-slate-800 transition-transform duration-200 shrink-0">
+  <aside id="staff-sidebar" class="fixed inset-y-0 left-0 bg-slate-950 text-white w-64 z-50 transform -translate-x-full md:translate-x-0 md:transform-none md:opacity-100 md:sticky md:top-0 md:h-screen md:flex flex-col border-r border-slate-800 transition-transform duration-200 shrink-0">
     <div class="p-6 border-b border-slate-800 flex items-center justify-between">
       <div class="flex items-center gap-2">
         <img src="${pageContext.request.contextPath}/assets/images/Logo.png" alt="Logo" class="w-6 h-6 object-contain" />

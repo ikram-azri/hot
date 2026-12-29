@@ -1,0 +1,12 @@
+<%-- <<view>> :PaymentForm (Payment) --%><div id="payment-modal" class="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50" role="dialog" aria-modal="true" aria-labelledby="payment-modal-title" hidden>
+        <div class="bg-white rounded-2xl p-6 max-w-md w-full border border-slate-200 shadow-xl space-y-4">
+          <div class="flex justify-between items-center pb-2 border-b border-slate-100"><h3 id="payment-modal-title" class="text-md font-sans font-bold text-slate-900 tracking-tight">Secure Checkout</h3><button type="button" data-action="close-payment" class="p-1 text-slate-400 hover:text-slate-600 transition" aria-label="Close">&times;</button></div>
+          <form id="payment-form" data-action="submit-payment" class="space-y-4">
+            <div id="payment-hold-counter" class="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs font-semibold flex items-center justify-between"><span>Payment Counter:</span><span id="hold-time-left" class="font-mono bg-rose-600 text-white px-2 py-0.5 rounded font-bold text-[11px]"></span></div>
+            <div class="p-4 bg-slate-50 rounded-xl space-y-2 border border-slate-200/60"><span class="block text-[9px] font-bold text-slate-400 uppercase tracking-widest">Selected Item</span><div id="payment-item-name" class="text-sm font-bold text-slate-800"></div><div class="text-xs text-slate-500 font-mono mt-1 pt-1.5 border-t border-slate-100 flex justify-between"><span>BOOKING REF: <span id="payment-booking-id"></span></span><span id="payment-amount" class="font-bold text-indigo-600 text-xs"></span></div></div>
+            <input type="hidden" name="bookID" id="payment-bookID">
+            <div><label for="paymentMethod" class="block text-xs font-bold uppercase text-slate-500 mb-1.5">Payment Method</label><select id="paymentMethod" name="paymentMethod" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:outline-none text-xs font-extrabold text-slate-800"><option value="FPX Online Banking">FPX Online Banking</option><option value="Credit/Debit Card">Credit/Debit Card</option><option value="Standardized QR Network">Standardized QR Network</option></select></div>
+            <button type="submit" data-action="submit-payment" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition shadow-xs cursor-pointer">Pay Now</button>
+          </form>
+        </div>
+      </div>

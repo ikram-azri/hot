@@ -1,0 +1,6 @@
+<%-- <<view>> :FeedbackListForm (Feedback) --%><div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+            <h3 class="text-md font-sans font-bold text-slate-800 mb-4">Others' Feedbacks</h3>
+            <div id="feedback-empty" class="p-12 text-center text-slate-400 text-xs" hidden>No active reviews posted yet. Be the first to share!</div>
+            <div id="feedback-list" class="space-y-4 max-h-[500px] overflow-y-auto pr-2" data-list="feedbacks"></div>
+            <template id="feedback-template"><article class="p-4 bg-slate-50/50 border border-slate-100/60 rounded-xl space-y-2"><div class="flex justify-between items-center text-xs text-slate-400"><div><span data-field="custName" class="font-extrabold text-slate-700"></span><span data-field="bookID" class="ml-2 px-1.5 py-0.5 bg-indigo-50 text-indigo-800 rounded text-[9px] uppercase tracking-wider font-semibold"></span></div><span data-field="feedbackDate" class="text-[10px]"></span></div><p data-field="feedbackReview" class="text-xs text-slate-600 leading-relaxed italic"></p></article></template>
+          </div>

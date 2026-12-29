@@ -1,5 +1,13 @@
-package com.book2me;
+package com.book2me.controller;
 
+import com.book2me.JsonStore;
+import com.book2me.model.ModelRecord;
+import com.book2me.da.customer.BookingDateRules;
+import com.book2me.da.customer.CustomerAvailabilityDA;
+import com.book2me.da.customer.CustomerBookingsDA;
+import com.book2me.da.customer.CustomerFeedbackDA;
+import com.book2me.da.customer.CustomerPaymentsDA;
+import com.book2me.da.customer.CustomerProfileDA;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.sun.net.httpserver.*;
 import java.io.*;
@@ -11,12 +19,30 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.regex.*;
 
-final class ApiHandler implements HttpHandler {
+public final class ApiHandler implements HttpHandler {
     private static final TypeReference<LinkedHashMap<String, Object>> MAP_TYPE =
             new TypeReference<LinkedHashMap<String, Object>>() {};
-    private final JsonStore db;
+    final JsonStore db;
+    final CustomerAvailabilityDA customerAvailabilityDA;
+    final CustomerBookingsDA customerBookingsDA;
+    final CustomerPaymentsDA customerPaymentsDA;
+    final CustomerProfileDA customerProfileDA;
+    final CustomerFeedbackDA customerFeedbackDA;
+    private final List<ApiController> controllers;
 
-    ApiHandler(JsonStore db) { this.db = db; }
+    public ApiHandler(JsonStore db) {
+        this.db = db;
+        this.customerAvailabilityDA = new CustomerAvailabilityDA(db);
+        this.customerBookingsDA = new CustomerBookingsDA(db);
+        this.customerPaymentsDA = new CustomerPaymentsDA(db);
+        this.customerProfileDA = new CustomerProfileDA(db);
+        this.customerFeedbackDA = new CustomerFeedbackDA(db);
+        this.controllers = Arrays.asList(
+                new AuthenticationController(this), new AssetController(this), new BookingController(this),
+                new PaymentController(this), new AttendanceController(this), new LeaveController(this),
+                new FeedbackController(this), new TicketController(this), new ScheduleController(this),
+                new StaffController(this), new CustomerController(this), new InvoiceController(this));
+    }
 
     @Override public void handle(HttpExchange exchange) throws IOException {
         exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
@@ -44,75 +70,17 @@ final class ApiHandler implements HttpHandler {
         }
     }
 
-    private Object route(HttpExchange x, String path, Map<String, Object> in) throws Exception {
+    public Object route(HttpExchange x, String path, Map<String, Object> in) throws Exception {
         String method = x.getRequestMethod().toUpperCase(Locale.ROOT);
-        List<Map<String, Object>> rows;
-        Map<String, Object> row;
         String[] parts = path.split("/");
-        if (path.equals("/api/auth/register") && method.equals("POST")) return register(in);
-        if (path.equals("/api/auth/login") && method.equals("POST")) return login(in);
-        if (path.equals("/api/assets/all") && method.equals("GET"))
-            return ok(JsonStore.map("rooms", db.all("rooms"), "halls", db.all("halls")));
-        if (path.equals("/api/bookings/check-availability") && method.equals("GET")) return availability(x);
-        if (path.equals("/api/bookings/create") && method.equals("POST")) return createBooking(in);
-        if (path.equals("/api/bookings/all") && method.equals("GET")) return ok(joinBookings());
-        if (path.equals("/api/payments/create") && method.equals("POST")) return createPayment(in);
-        if (path.equals("/api/payments/all") && method.equals("GET")) return ok(allPayments());
-        if (path.equals("/api/attendance/clock") && method.equals("POST")) return clock(in);
-        if (path.equals("/api/attendance/all") && method.equals("GET")) return ok(reversed(db.all("attendance")));
-        if (path.equals("/api/attendance/manual") && method.equals("POST")) return manualAttendance(in);
-        if (path.equals("/api/leave/apply") && method.equals("POST")) return applyLeave(in);
-        if (path.equals("/api/leave/all") && method.equals("GET")) return ok(reversed(db.all("leaves")));
-        if (path.equals("/api/feedback/submit") && method.equals("POST")) return feedback(in);
-        if (path.equals("/api/feedback/all") && method.equals("GET")) return ok(reversed(db.all("feedbacks")));
-        if (path.equals("/api/tickets/create") && method.equals("POST")) return createTicket(in);
-        if (path.equals("/api/tickets/all") && method.equals("GET")) return ok(reversed(db.all("tickets")));
-        if (path.equals("/api/schedule/all") && method.equals("GET")) return ok(reversed(db.all("schedules")));
-        if (path.equals("/api/schedule/create") && method.equals("POST")) return createSchedule(in);
-        if (path.equals("/api/staff/all") && method.equals("GET")) return ok(staffJoined());
-        if (path.equals("/api/staff/create") && method.equals("POST")) return createStaff(in);
-        if (path.equals("/api/invoices/all") && method.equals("GET")) return ok(db.all("invoices"));
-
-        if (parts.length == 5 && parts[1].equals("api")) {
-            String id = parts[3];
-            if (method.equals("GET") && parts[2].equals("bookings") && parts[3].equals("customer")) return customerBookings(parts[4]);
-            if (method.equals("GET") && parts[2].equals("payments") && parts[3].equals("customer")) return customerPayments(parts[4]);
-            if (method.equals("POST") && parts[2].equals("bookings") && parts[4].equals("cancel"))
-                return cancelCustomerBooking(id, in);
-            if (method.equals("GET") && parts[2].equals("attendance") && parts[3].equals("staff"))
-                return filterReverse("attendance", "staffID", parts[4]);
-            if (method.equals("GET") && parts[2].equals("leave") && parts[3].equals("staff"))
-                return filterReverse("leaves", "staffID", parts[4]);
-            if (method.equals("GET") && parts[2].equals("schedule") && parts[3].equals("staff"))
-                return filterReverse("schedules", "staffID", parts[4]);
-            if (method.equals("GET") && parts[2].equals("invoices") && parts[3].equals("customer"))
-                return customerInvoices(parts[4]);
-            if (parts[2].equals("bookings") && parts[4].equals("status") && method.equals("PATCH")) return bookingStatus(id, in);
-            if (parts[2].equals("bookings") && parts[4].equals("date") && method.equals("PATCH")) return bookingDate(id, in);
-            if (parts[2].equals("payments") && parts[4].equals("verify") && method.equals("PATCH")) return verifyPayment(id, in);
-            if (parts[2].equals("attendance") && parts[4].equals("status") && method.equals("PATCH")) return attendanceStatus(id, in);
-            if (parts[2].equals("leave") && parts[4].equals("approve") && method.equals("PATCH")) return decideLeave(id, in);
-            if (parts[2].equals("tickets") && parts[4].equals("status") && method.equals("PATCH")) return ticketStatus(id, in);
-            if (parts[2].equals("invoices") && parts[4].equals("download") && method.equals("GET")) return invoicePdf(x, id);
-        }
-        if (parts.length == 4 && parts[1].equals("api")) {
-            String group = parts[2], id = parts[3];
-            if (group.equals("bookings") && method.equals("GET")) return customerBookings(id);
-            if (group.equals("payments") && method.equals("GET")) return customerPayments(id);
-            if (group.equals("attendance") && method.equals("GET")) return filterReverse("attendance", "staffID", id);
-            if (group.equals("leave") && method.equals("GET")) return filterReverse("leaves", "staffID", id);
-            if (group.equals("schedule") && method.equals("GET")) return filterReverse("schedules", "staffID", id);
-            if (group.equals("invoices") && method.equals("GET")) return customerInvoices(id);
-            if (group.equals("staff") && method.equals("DELETE")) return deleteStaff(id);
-            if (group.equals("staff") && method.equals("PUT")) return updateStaff(id, in);
-            if (group.equals("schedule") && method.equals("DELETE")) { db.delete("schedules", id); return message("Schedule shift deleted"); }
-            if (group.equals("schedule") && method.equals("PATCH")) return updateSchedule(id, in);
-            if (group.equals("customer") && method.equals("PATCH")) return updateCustomer(id, in);
+        for (ApiController controller : controllers) {
+            Object result = controller.handle(path, method, parts, x, in);
+            if (result != null) return result;
         }
         throw new HttpError(404, "Not Found");
     }
 
-    private Object register(Map<String, Object> in) {
+    Object register(Map<String, Object> in) {
         String username = text(in, "userName"), password = text(in, "userPassword");
         String name = text(in, "custName"), phone = text(in, "custPhone"), email = text(in, "custEmail");
         if (blank(username) || blank(password) || blank(name) || blank(phone) || blank(email))
@@ -131,7 +99,7 @@ final class ApiHandler implements HttpHandler {
                 JsonStore.map("userID", login.get("userID"), "userName", username, "userRole", "customer"), "profile", customer));
     }
 
-    private Object login(Map<String, Object> in) {
+    Object login(Map<String, Object> in) {
         String username = text(in, "userName"), password = text(in, "userPassword");
         if (blank(username) || blank(password)) throw new HttpError(400, "Incomplete Information");
         Map<String, Object> found = null;
@@ -148,28 +116,14 @@ final class ApiHandler implements HttpHandler {
                 "user", JsonStore.map("userID", userId, "userName", found.get("userName"), "userRole", role), "profile", profile));
     }
 
-    private Object availability(HttpExchange x) {
+    Object availability(HttpExchange x) {
         Map<String, String> q = query(x);
         String type = q.get("type"), start = q.get("date"), end = q.get("checkOutDate");
         if (blank(type) || blank(start)) throw new HttpError(400, "Type (room/hall) and Date are required");
-        if (blank(end)) end = defaultEnd(start, "room".equals(type));
-        Set<String> clash = new HashSet<>();
-        for (Map<String, Object> b : db.all("bookings")) {
-            if (!Objects.equals(b.get("bookType"), type) || "cancelled".equals(b.get("bookStatus"))) continue;
-            String bs = text(b, "bookDate"), be = text(b, "checkOutDate");
-            if (blank(be)) be = defaultEnd(bs, "room".equals(type));
-            if (overlaps(type, start, end, bs, be)) clash.add(text(b, "itemId"));
-        }
-        List<Map<String, Object>> available = new ArrayList<>();
-        String collection = "room".equals(type) ? "rooms" : "halls";
-        String idKey = "room".equals(type) ? "roomID" : "hallID";
-        for (Map<String, Object> item : db.all(collection)) {
-            Map<String, Object> c = copy(item); c.put("isAvailable", !clash.contains(text(item, idKey))); available.add(c);
-        }
-        return ok(JsonStore.map("available", available));
+        return ok(JsonStore.map("available", customerAvailabilityDA.search(type, start, end)));
     }
 
-    private Object createBooking(Map<String, Object> in) {
+    Object createBooking(Map<String, Object> in) {
         String cust = text(in, "custID"), date = text(in, "bookDate"), out = text(in, "checkOutDate");
         String inTime = text(in, "checkInTime"), outTime = text(in, "checkOutTime");
         String type = text(in, "bookType"), item = text(in, "itemId"), itemName = text(in, "itemName");
@@ -177,32 +131,24 @@ final class ApiHandler implements HttpHandler {
         if (blank(cust) || blank(date) || blank(inTime) || blank(outTime) || blank(type) || blank(item)
                 || rate == null || blank(itemName) || number(rate) == 0)
             throw new HttpError(400, "Missing booking parameters");
-        if (blank(out)) out = defaultEnd(date, "room".equals(type));
-        for (Map<String, Object> b : db.all("bookings")) {
-            if (!Objects.equals(b.get("bookType"), type) || !Objects.equals(b.get("itemId"), item)
-                    || "cancelled".equals(b.get("bookStatus"))) continue;
-            String bs = text(b, "bookDate"), be = text(b, "checkOutDate");
-            if (blank(be)) be = defaultEnd(bs, "room".equals(type));
-            if (overlaps(type, date, out, bs, be))
-                throw new HttpError(400, "This item is already booked during your selected duration");
-        }
+        if (blank(out)) out = BookingDateRules.defaultEnd(date, "room".equals(type));
+        if (customerBookingsDA.conflicts(type, item, date, out))
+            throw new HttpError(400, "This item is already booked during your selected duration");
         double amount = number(rate);
-        Map<String, Object> b = JsonStore.map("bookID", next("B", db.all("bookings")), "bookDate", date,
+        Map<String, Object> b = JsonStore.map("bookID", customerBookingsDA.nextBookingId(), "bookDate", date,
                 "checkOutDate", out, "checkInTime", inTime, "checkOutTime", outTime,
                 "CheckInTime", inTime, "CheckOutTime", outTime, "bookStatus", "pending_payment",
                 "bookType", type, "rate", amount, "totalPrice", amount, "custID", cust,
                 "itemId", item, "itemName", itemName, "createdAt", LocalDateTime.now().toString());
-        db.add("bookings", b, "bookID");
+        customerBookingsDA.add(b);
         return created(JsonStore.map("message", "Booking completed successfully!", "booking", b));
     }
 
-    private Object customerBookings(String cust) {
-        List<Map<String, Object>> found = new ArrayList<>();
-        for (Map<String, Object> b : db.all("bookings")) if (Objects.equals(b.get("custID"), cust)) found.add(b);
-        return ok(withBookingDisplayStatuses(found));
+    Object customerBookings(String cust) {
+        return ok(modelRows(customerBookingsDA.findForCustomer(cust)));
     }
 
-    private List<Map<String, Object>> joinBookings() {
+    List<Map<String, Object>> joinBookings() {
         List<Map<String, Object>> customers = db.all("customers"), result = new ArrayList<>();
         Map<String, Map<String, Object>> index = index(customers, "custID");
         for (Map<String, Object> b : db.all("bookings")) {
@@ -214,49 +160,15 @@ final class ApiHandler implements HttpHandler {
         return withBookingDisplayStatuses(result);
     }
 
-    private List<Map<String, Object>> withBookingDisplayStatuses(List<Map<String, Object>> bookings) {
-        Map<String, List<String>> paymentStatuses = new HashMap<>();
-        for (Map<String, Object> payment : db.all("payments")) {
-            paymentStatuses.computeIfAbsent(text(payment, "bookID"), ignored -> new ArrayList<>())
-                    .add(text(payment, "paymentStatus"));
-        }
-        LocalDate today = LocalDate.now(ZoneId.of("Asia/Kuala_Lumpur"));
-        for (Map<String, Object> booking : bookings) {
-            booking.put("displayStatus", bookingDisplayStatus(booking,
-                    paymentStatuses.getOrDefault(text(booking, "bookID"), Collections.emptyList()), today));
-        }
-        return reversed(bookings);
+    List<Map<String, Object>> withBookingDisplayStatuses(List<Map<String, Object>> bookings) {
+        return customerBookingsDA.withDisplayStatuses(bookings);
     }
 
-    static String bookingDisplayStatus(Map<String, Object> booking, List<String> paymentStatuses, LocalDate today) {
-        String status = text(booking, "bookStatus");
-        String cancellationReason = text(booking, "cancellationReason");
-        if ("cancelled".equals(status) || "timed_out".equals(status)) {
-            if ("timeout".equals(cancellationReason) || paymentStatuses.contains("timeout")) return "timed_out";
-            if (paymentStatuses.contains("refunded")) return "cancelled_refunded";
-            if (paymentStatuses.contains("forfeited")) return "cancelled_no_refund";
-            if ("admin".equals(cancellationReason)) return "cancelled_admin";
-            if ("customer".equals(cancellationReason)
-                    && Collections.disjoint(paymentStatuses, Arrays.asList("verified", "refunded", "forfeited"))) {
-                return "cancelled_unpaid";
-            }
-            if ("customer".equals(cancellationReason)) return "cancelled_customer";
-            return "cancelled_legacy";
-        }
-        if ("verified".equals(status) || "paid".equals(status)) {
-            String checkOutDate = text(booking, "checkOutDate");
-            if (blank(checkOutDate)) checkOutDate = text(booking, "bookDate");
-            try {
-                if (LocalDate.parse(checkOutDate).isBefore(today)) return "completed";
-            } catch (RuntimeException ignored) {
-                return status;
-            }
-            return "confirmed";
-        }
-        return status;
+    public static String bookingDisplayStatus(Map<String, Object> booking, List<String> paymentStatuses, LocalDate today) {
+        return CustomerBookingsDA.displayStatus(booking, paymentStatuses, today);
     }
 
-    private Object bookingStatus(String id, Map<String, Object> in) {
+    Object bookingStatus(String id, Map<String, Object> in) {
         String status = text(in, "status");
         if (blank(status)) throw new HttpError(400, "Status is required");
         Map<String, Object> b = db.find("bookings", "bookID", id);
@@ -278,10 +190,10 @@ final class ApiHandler implements HttpHandler {
         return message("Booking status updated");
     }
 
-    private Object cancelCustomerBooking(String id, Map<String, Object> in) {
+    Object cancelCustomerBooking(String id, Map<String, Object> in) {
         String customerId = text(in, "custID");
         if (blank(customerId)) throw new HttpError(400, "Customer ID is required");
-        Map<String, Object> result = db.cancelCustomerBooking(id, customerId,
+        Map<String, Object> result = customerBookingsDA.cancel(id, customerId,
                 LocalDateTime.now(ZoneId.of("Asia/Kuala_Lumpur")));
         String outcome = text(result, "outcome");
         if ("not_found".equals(outcome)) throw new HttpError(404, "Booking not found");
@@ -292,7 +204,7 @@ final class ApiHandler implements HttpHandler {
         return ok(result);
     }
 
-    private Object bookingDate(String id, Map<String, Object> in) {
+    Object bookingDate(String id, Map<String, Object> in) {
         String start = text(in, "bookDate"), end = text(in, "checkOutDate");
         if (blank(start) || blank(end)) throw new HttpError(400, "Both bookDate and checkOutDate are required");
         Map<String, Object> b = db.find("bookings", "bookID", id);
@@ -307,54 +219,34 @@ final class ApiHandler implements HttpHandler {
         for (Map<String, Object> other : db.all("bookings")) {
             if (Objects.equals(other.get("bookID"), id) || !Objects.equals(other.get("bookType"), type)
                     || !Objects.equals(other.get("itemId"), b.get("itemId")) || "cancelled".equals(other.get("bookStatus"))) continue;
-            String os = text(other, "bookDate"), oe = text(other, "checkOutDate"); if (blank(oe)) oe = defaultEnd(os, "room".equals(type));
-            if (overlaps(type, start, end, os, oe))
+            String os = text(other, "bookDate"), oe = text(other, "checkOutDate");
+            if (blank(oe)) oe = BookingDateRules.defaultEnd(os, "room".equals(type));
+            if (BookingDateRules.overlaps(type, start, end, os, oe))
                 throw new HttpError(400, "The selected dates conflict with another booking for this asset");
         }
         b.put("bookDate", start); b.put("checkOutDate", end); db.save("bookings", b, "bookID");
         return message("Booking dates updated successfully");
     }
 
-    private Object createPayment(Map<String, Object> in) {
+    Object createPayment(Map<String, Object> in) {
         String bookId = text(in, "bookID"), method = text(in, "paymentMethod");
         if (blank(bookId) || blank(method)) throw new HttpError(400, "Booking ID and payment method are required");
-        Map<String, Object> booking = db.find("bookings", "bookID", bookId);
-        if (booking == null) throw new HttpError(404, "Booking not found");
-        if (!"pending_payment".equals(booking.get("bookStatus")))
+        CustomerPaymentsDA.PaymentCreation result = customerPaymentsDA.create(bookId, method);
+        if (result.status() == CustomerPaymentsDA.PaymentCreation.Status.BOOKING_NOT_FOUND)
+            throw new HttpError(404, "Booking not found");
+        if (result.status() == CustomerPaymentsDA.PaymentCreation.Status.NOT_AWAITING_PAYMENT)
             throw new HttpError(409, "This booking is not awaiting payment");
-        List<Map<String, Object>> payments = db.all("payments");
-        for (Map<String, Object> p : payments) if (Objects.equals(p.get("bookID"), bookId) && !"rejected".equals(p.get("paymentStatus")))
+        if (result.status() == CustomerPaymentsDA.PaymentCreation.Status.ALREADY_IN_PROGRESS)
             throw new HttpError(400, "A valid payment record is already in progress for this booking");
-        booking.put("bookStatus", "verified");
-        db.save("bookings", booking, "bookID");
-        Map<String, Object> payment = JsonStore.map("paymentID", next("P", payments), "bookID", bookId,
-                "paymentDate", LocalDate.now().toString(), "paymentStatus", "verified", "paymentMethod", method);
-        db.add("payments", payment, "paymentID");
-        List<Map<String, Object>> invoices = db.all("invoices"); boolean exists = false;
-        for (Map<String, Object> inv : invoices) if (Objects.equals(inv.get("bookID"), bookId)) exists = true;
-        if (!exists) {
-            String invId = next("INV", invoices);
-            db.add("invoices", JsonStore.map("invoiveID", invId, "invoiceID", invId,
-                    "invoiceDate", LocalDate.now().toString(), "description", "Invoice for Booking " + bookId + " (" + method + ")",
-                    "paymentMethod", method, "bookID", bookId), "invoiceID");
-        }
-        return created(JsonStore.map("message", "Payment completed and transaction auto-verified successfully!", "payment", payment));
+        return created(JsonStore.map("message", "Payment completed and transaction auto-verified successfully!",
+                "payment", result.payment().toMap()));
     }
 
-    private Object customerPayments(String cust) {
-        Map<String, Map<String, Object>> bookings = index(db.all("bookings"), "bookID");
-        List<Map<String, Object>> result = new ArrayList<>();
-        for (Map<String, Object> p : db.all("payments")) {
-            Map<String, Object> b = bookings.get(text(p, "bookID"));
-            if (b == null || !Objects.equals(b.get("custID"), cust)) continue;
-            Map<String, Object> c = copy(p);
-            c.put("bookType", b.get("bookType")); c.put("itemName", b.get("itemName"));
-            c.put("rate", b.get("rate")); c.put("bookDate", b.get("bookDate")); result.add(c);
-        }
-        return ok(reversed(result));
+    Object customerPayments(String cust) {
+        return ok(modelRows(customerPaymentsDA.findForCustomer(cust)));
     }
 
-    private List<Map<String, Object>> allPayments() {
+    List<Map<String, Object>> allPayments() {
         Map<String, Map<String, Object>> bookings = index(db.all("bookings"), "bookID");
         Map<String, Map<String, Object>> customers = index(db.all("customers"), "custID");
         List<Map<String, Object>> result = new ArrayList<>();
@@ -370,7 +262,7 @@ final class ApiHandler implements HttpHandler {
         return reversed(result);
     }
 
-    private Object verifyPayment(String id, Map<String, Object> in) {
+    Object verifyPayment(String id, Map<String, Object> in) {
         String status = text(in, "status");
         if (!Arrays.asList("verified", "rejected").contains(status)) throw new HttpError(400, "Status must be verified or rejected");
         Map<String, Object> p = db.find("payments", "paymentID", id);
@@ -385,7 +277,7 @@ final class ApiHandler implements HttpHandler {
         return message("Payment decision evaluated: " + status);
     }
 
-    private Object clock(Map<String, Object> in) {
+    Object clock(Map<String, Object> in) {
         String staff = text(in, "staffID"), action = text(in, "action"), date = text(in, "currentDate"), time = text(in, "time");
         Object selfie = in.get("selfie");
         if (blank(staff) || blank(action) || blank(date) || blank(time)) throw new HttpError(400, "Incomplete Information");
@@ -416,7 +308,7 @@ final class ApiHandler implements HttpHandler {
         return ok(JsonStore.map("message", "Clock-out recorded successfully!", "record", today));
     }
 
-    private Object manualAttendance(Map<String, Object> in) {
+    Object manualAttendance(Map<String, Object> in) {
         String staff = text(in, "staffID"), date = text(in, "attendDate"), status = text(in, "attendStatus");
         if (blank(staff) || blank(date) || blank(status))
             throw new HttpError(400, "Missing parameters. staffID, attendDate, and attendStatus are required");
@@ -429,7 +321,7 @@ final class ApiHandler implements HttpHandler {
         return created(JsonStore.map("message", "Custom attendance logged successfully!", "record", rec));
     }
 
-    private Object attendanceStatus(String id, Map<String, Object> in) {
+    Object attendanceStatus(String id, Map<String, Object> in) {
         String status = text(in, "attendStatus");
         if (!Arrays.asList("present", "absent").contains(status)) throw new HttpError(400, "attendStatus must be 'present' or 'absent'");
         Map<String, Object> row = null;
@@ -440,7 +332,7 @@ final class ApiHandler implements HttpHandler {
         return ok(JsonStore.map("message", "Attendance status updated to: " + status, "record", row));
     }
 
-    private Object applyLeave(Map<String, Object> in) {
+    Object applyLeave(Map<String, Object> in) {
         String staff = text(in, "staffID"), type = text(in, "leaveType"), reason = text(in, "leaveReason");
         String start = first(text(in, "leaveStartDate"), text(in, "leaveDate"));
         String end = text(in, "leaveEndDate");
@@ -458,7 +350,7 @@ final class ApiHandler implements HttpHandler {
         return created(JsonStore.map("message", "Leave application submitted!", "leave", leave));
     }
 
-    private Object decideLeave(String id, Map<String, Object> in) {
+    Object decideLeave(String id, Map<String, Object> in) {
         String status = text(in, "status");
         if (!Arrays.asList("approved", "rejected").contains(status)) throw new HttpError(400, "Status must be approved or rejected");
         Map<String, Object> leave = db.find("leaves", "leaveID", id);
@@ -474,26 +366,23 @@ final class ApiHandler implements HttpHandler {
         return message("Leave application verified: " + status);
     }
 
-    private Object feedback(Map<String, Object> in) {
+    Object feedback(Map<String, Object> in) {
         String review = text(in, "feedbackReview"), id = text(in, "bookID");
         if (blank(review)) throw new HttpError(400, "Review text is required!");
         if (blank(id)) throw new HttpError(400, "A valid Booking Reference (e.g. B001, B003) is strictly required to submit feedback!");
         String clean = id.trim().toUpperCase(Locale.ROOT);
-        Map<String, Object> booking = null;
-        for (Map<String, Object> b : db.all("bookings")) if (text(b, "bookID").equalsIgnoreCase(clean)) { booking = b; break; }
-        if (booking == null) throw new HttpError(404, "Booking code '" + clean + "' not found. Please enter a valid booking code from your invoice/receipt.");
-        for (Map<String, Object> f : db.all("feedbacks")) if (text(f, "bookID").equalsIgnoreCase(clean))
-            throw new HttpError(400, "Booking code '" + clean + "' has already submitted feedback! (Rule: 1 Booking = 1 Review)");
-        Map<String, Object> customer = db.find("customers", "custID", text(booking, "custID"));
-        String name = first(text(in, "guestName"), customer == null ? "Verified Guest" : text(customer, "custName"));
-        Map<String, Object> f = JsonStore.map("feedbackID", next("F", db.all("feedbacks")),
-                "custID", first(text(booking, "custID"), first(text(in, "custID"), "GUEST")),
-                "custName", name, "feedbackDate", LocalDate.now().toString(), "feedbackReview", review, "bookID", clean);
-        db.add("feedbacks", f, "feedbackID");
-        return created(JsonStore.map("message", "Feedback review submitted, thank you!", "feedback", f));
+        CustomerFeedbackDA.FeedbackSubmission result = customerFeedbackDA.submit(clean, review,
+                text(in, "guestName"), text(in, "custID"), LocalDate.now().toString());
+        if (result.status() == CustomerFeedbackDA.FeedbackSubmission.Status.BOOKING_NOT_FOUND)
+            throw new HttpError(404, "Booking code '" + result.bookingId()
+                    + "' not found. Please enter a valid booking code from your invoice/receipt.");
+        if (result.status() == CustomerFeedbackDA.FeedbackSubmission.Status.ALREADY_REVIEWED)
+            throw new HttpError(400, "Booking code '" + result.bookingId()
+                    + "' has already submitted feedback! (Rule: 1 Booking = 1 Review)");
+        return created(JsonStore.map("message", "Feedback review submitted, thank you!", "feedback", result.feedback().toMap()));
     }
 
-    private Object createTicket(Map<String, Object> in) {
+    Object createTicket(Map<String, Object> in) {
         String name = text(in, "guestName"), email = text(in, "guestEmail"), subject = text(in, "subject"), message = text(in, "message");
         if (blank(name) || blank(email) || blank(subject) || blank(message))
             throw new HttpError(400, "All ticket fields (Name, Email, Subject, Message) are required!");
@@ -504,7 +393,7 @@ final class ApiHandler implements HttpHandler {
         return created(JsonStore.map("message", "Support ticket opened successfully! Our training coordinators will look into it shortly.", "ticket", ticket));
     }
 
-    private Object ticketStatus(String id, Map<String, Object> in) {
+    Object ticketStatus(String id, Map<String, Object> in) {
         String status = text(in, "status");
         if (!Arrays.asList("pending", "resolved").contains(status)) throw new HttpError(400, "Status must be pending or resolved");
         Map<String, Object> row = null;
@@ -514,7 +403,7 @@ final class ApiHandler implements HttpHandler {
         return message("Support ticket state updated: " + status);
     }
 
-    private Object createSchedule(Map<String, Object> in) {
+    Object createSchedule(Map<String, Object> in) {
         String staff = text(in, "staffID"), time = text(in, "shiftTime"), type = text(in, "shiftType"), date = text(in, "date");
         if (blank(staff) || blank(time) || blank(type) || blank(date)) throw new HttpError(400, "All schedule details are required");
         Map<String, Object> sm = db.find("staff", "staffID", staff);
@@ -542,7 +431,7 @@ final class ApiHandler implements HttpHandler {
         return created(JsonStore.map("message", "Shift schedule created successfully", "schedule", s));
     }
 
-    private Object updateSchedule(String id, Map<String, Object> in) {
+    Object updateSchedule(String id, Map<String, Object> in) {
         Map<String, Object> s = db.find("schedules", "scheduleID", id);
         if (s == null) throw new HttpError(404, "Schedule not found");
         for (String key : Arrays.asList("shiftType", "shiftTime", "startShift", "endShift", "totalHours", "date"))
@@ -551,7 +440,7 @@ final class ApiHandler implements HttpHandler {
         return ok(JsonStore.map("message", "Schedule shift updated successfully", "schedule", s));
     }
 
-    private Object staffJoined() {
+    Object staffJoined() {
         Map<String, Map<String, Object>> logins = index(db.all("logins"), "userID");
         List<Map<String, Object>> result = new ArrayList<>();
         for (Map<String, Object> staff : db.all("staff")) {
@@ -562,7 +451,7 @@ final class ApiHandler implements HttpHandler {
         return result;
     }
 
-    private Object createStaff(Map<String, Object> in) {
+    Object createStaff(Map<String, Object> in) {
         String name = text(in, "staffName"), position = text(in, "staffPosition"), username = text(in, "userName"), password = text(in, "password");
         if (blank(name) || blank(position) || blank(username) || blank(password)) throw new HttpError(400, "All staff details are required");
         List<Map<String, Object>> logins = db.all("logins"), staff = db.all("staff");
@@ -573,14 +462,14 @@ final class ApiHandler implements HttpHandler {
         return created(JsonStore.map("message", "New contract staff member enrolled successfully!", "staff", s));
     }
 
-    private Object deleteStaff(String id) {
+    Object deleteStaff(String id) {
         Map<String, Object> s = db.find("staff", "staffID", id);
         if (s == null) throw new HttpError(404, "Staff member not found");
         db.delete("logins", text(s, "userID")); db.delete("staff", id);
         return message("Contract staff enrollment revoked");
     }
 
-    private Object updateStaff(String id, Map<String, Object> in) {
+    Object updateStaff(String id, Map<String, Object> in) {
         String name = text(in, "staffName"), position = text(in, "staffPosition");
         if (blank(name) || blank(position)) throw new HttpError(400, "Name and Position are required");
         Map<String, Object> s = db.find("staff", "staffID", id);
@@ -589,35 +478,22 @@ final class ApiHandler implements HttpHandler {
         return message("Staff credentials adjusted successfully");
     }
 
-    private Object updateCustomer(String id, Map<String, Object> in) {
+    Object updateCustomer(String id, Map<String, Object> in) {
         String name = text(in, "custName"), phone = text(in, "custPhone"), email = text(in, "custEmail");
         if (blank(name) || blank(phone)) throw new HttpError(400, "Name and Phone are required");
-        Map<String, Object> c = db.find("customers", "custID", id);
-        if (c == null) throw new HttpError(404, "Customer not found");
-        if (!blank(email) && !email.equalsIgnoreCase(text(c, "custEmail"))) {
-            for (Map<String, Object> other : db.all("customers"))
-                if (!Objects.equals(other.get("custID"), id) && eqIgnoreCase(other.get("custEmail"), email))
-                    throw new HttpError(400, "Email is already registered by another user");
-            c.put("custEmail", email);
-            for (Map<String, Object> l : db.all("logins")) if (Objects.equals(l.get("userID"), c.get("userID"))) {
-                l.put("userName", email); db.save("logins", l, "userID");
-            }
-        }
-        c.put("custName", name); c.put("custPhone", phone); db.save("customers", c, "custID");
-        return ok(JsonStore.map("message", "Profile updated successfully", "customer", c));
+        CustomerProfileDA.ProfileUpdate result = customerProfileDA.update(id, name, phone, email);
+        if (result.status() == CustomerProfileDA.ProfileUpdate.Status.NOT_FOUND)
+            throw new HttpError(404, "Customer not found");
+        if (result.status() == CustomerProfileDA.ProfileUpdate.Status.EMAIL_TAKEN)
+            throw new HttpError(400, "Email is already registered by another user");
+        return ok(JsonStore.map("message", "Profile updated successfully", "customer", result.customer().toMap()));
     }
 
-    private Object customerInvoices(String cust) {
-        Map<String, Map<String, Object>> bookings = index(db.all("bookings"), "bookID");
-        List<Map<String, Object>> result = new ArrayList<>();
-        for (Map<String, Object> inv : db.all("invoices")) {
-            Map<String, Object> b = bookings.get(text(inv, "bookID"));
-            if (b != null && Objects.equals(b.get("custID"), cust)) result.add(inv);
-        }
-        return ok(result);
+    Object customerInvoices(String cust) {
+        return ok(modelRows(customerPaymentsDA.invoicesForCustomer(cust)));
     }
 
-    private Object invoicePdf(HttpExchange x, String id) throws IOException {
+    Object invoicePdf(HttpExchange x, String id) throws IOException {
         Map<String, Object> invoice = null;
         String requested = id.trim().toUpperCase(Locale.ROOT);
         for (Map<String, Object> i : db.all("invoices")) if (text(i, "invoiceID").trim().equalsIgnoreCase(requested)) { invoice = i; break; }
@@ -668,38 +544,20 @@ final class ApiHandler implements HttpHandler {
         return out.toString().getBytes(StandardCharsets.ISO_8859_1);
     }
 
-    private Object filterReverse(String collection, String key, String value) {
+    Object filterReverse(String collection, String key, String value) {
         List<Map<String, Object>> result = new ArrayList<>();
         for (Map<String, Object> row : db.all(collection)) if (Objects.equals(row.get(key), value)) result.add(row);
         return ok(reversed(result));
     }
 
-    private static boolean overlaps(String type, String a, String b, String c, String d) {
-        return "room".equals(type) ? a.compareTo(d) < 0 && b.compareTo(c) > 0
-                : a.compareTo(d) <= 0 && b.compareTo(c) >= 0;
-    }
-    private static String defaultEnd(String date, boolean room) {
-        if (!room) return date;
-        try { return LocalDate.parse(date).plusDays(1).toString(); } catch (Exception e) { return date; }
-    }
     private static String addDays(String date, int days) {
         try { return LocalDate.parse(date).plusDays(days).toString(); } catch (Exception e) { return date; }
     }
     private static int minutes(String time) {
         String[] p = time.split(":"); return Integer.parseInt(p[0]) * 60 + Integer.parseInt(p[1]);
     }
-    static String next(String prefix, List<Map<String, Object>> rows) {
-        long highest = 0;
-        for (Map<String, Object> row : rows) {
-            for (Map.Entry<String, Object> entry : row.entrySet()) {
-                if (!entry.getKey().toLowerCase(Locale.ROOT).endsWith("id")
-                        || !(entry.getValue() instanceof String id)
-                        || !id.startsWith(prefix)) continue;
-                String suffix = id.substring(prefix.length());
-                if (suffix.matches("\\d+")) highest = Math.max(highest, Long.parseLong(suffix));
-            }
-        }
-        return prefix + String.format("%03d", highest + 1);
+    public static String next(String prefix, List<Map<String, Object>> rows) {
+        return JsonStore.nextId(prefix, rows);
     }
     private static String text(Map<String, Object> map, String key) {
         Object value = map.get(key); return value == null ? null : String.valueOf(value);
@@ -714,13 +572,18 @@ final class ApiHandler implements HttpHandler {
         for (Map<String, Object> row : rows) result.put(text(row, key), row);
         return result;
     }
-    private static List<Map<String, Object>> reversed(List<Map<String, Object>> source) {
+    static List<Map<String, Object>> reversed(List<Map<String, Object>> source) {
         List<Map<String, Object>> result = new ArrayList<>(source); Collections.reverse(result); return result;
     }
-    private static Object[] ok(Object value) { return new Object[]{200, value}; }
-    private static Object[] created(Object value) { return new Object[]{201, value}; }
-    private static Object[] created(Object value, String code) { return new Object[]{201, value}; }
-    private static Object[] message(String message) { return ok(JsonStore.map("message", message)); }
+    private static List<Map<String, Object>> modelRows(List<? extends ModelRecord> models) {
+        List<Map<String, Object>> rows = new ArrayList<>(models.size());
+        for (ModelRecord model : models) rows.add(model.toMap());
+        return rows;
+    }
+    static Object[] ok(Object value) { return new Object[]{200, value}; }
+    static Object[] created(Object value) { return new Object[]{201, value}; }
+    static Object[] created(Object value, String code) { return new Object[]{201, value}; }
+    static Object[] message(String message) { return ok(JsonStore.map("message", message)); }
     private static String queryValue(HttpExchange x, String key) { return query(x).get(key); }
     private static Map<String, String> query(HttpExchange x) {
         Map<String, String> result = new HashMap<>();
@@ -775,7 +638,7 @@ final class ApiHandler implements HttpHandler {
         if (!"HEAD".equalsIgnoreCase(x.getRequestMethod())) x.getResponseBody().write(bytes);
         x.close();
     }
-    private static final class HttpError extends RuntimeException {
-        final int status; HttpError(int status, String message) { super(message); this.status = status; }
+    public static final class HttpError extends RuntimeException {
+        public final int status; HttpError(int status, String message) { super(message); this.status = status; }
     }
 }

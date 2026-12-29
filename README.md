@@ -67,11 +67,11 @@ Edit `src/main/resources/application.properties` to set the MySQL host, port, da
 
 The bundled frontend is already compiled into `src/main/resources/public`; no Node.js installation or frontend build is required to run the Java application.
 
-## Start the backend and JSP frontend together on Windows
+## Start the JSP frontend and servlet API together on Windows
 
-After MySQL has been set up and the schema scripts have been imported once, double-click `run-book2me.bat` in the project folder. It builds both Maven projects, reuses the backend or MySQL if already running, starts the Docker MySQL container when needed, deploys the JSP WAR to Tomcat, and opens the frontend when ready. The script reuses the Java 21, Maven, and Tomcat locations configured on this computer; update the `JAVA_HOME`, `MAVEN_HOME`, or `TOMCAT_HOME` values near the top of the batch file if you installed them elsewhere.
+After MySQL has been set up and the schema scripts have been imported once, double-click `run-book2me.bat` in the project folder. It builds the JSP WAR, starts the Docker MySQL container when needed, deploys the app to Tomcat, and opens the frontend when the API is responding. The launcher reads `MYSQL_ROOT_PASSWORD` from the root `.env` file and passes it to the servlet app as `BOOK2ME_DB_PASSWORD`. The script uses the Java 21, Maven, and Tomcat locations configured on this computer; update the `JAVA_HOME`, `MAVEN_HOME`, or `TOMCAT_HOME` values near the top if your installations differ.
 
-The JSP frontend runs at `http://127.0.0.1:8081/book2me-jsp-frontend/`, and its API requests are proxied to the backend at `http://127.0.0.1:5000`. Port 8081 avoids the phpMyAdmin page, which uses port 8080. Docker Desktop must be running. The backend and Tomcat run in separate windows and keep running after the launcher window closes; stop Tomcat with `%TOMCAT_HOME%\bin\shutdown.bat` and stop the database with `docker compose down` from the project folder.
+The JSP frontend and servlet API run together at `http://127.0.0.1:8081/book2me-jsp-frontend/`. Port 8081 avoids the phpMyAdmin page, which uses port 8080. Docker Desktop must be running when the launcher needs to start MySQL. Tomcat keeps running after the launcher window closes; stop it with `%TOMCAT_HOME%\bin\shutdown.bat` and stop the database with `docker compose down` from the project folder.
 
 ## Run from NetBeans
 
@@ -84,13 +84,22 @@ The JSP frontend runs at `http://127.0.0.1:8081/book2me-jsp-frontend/`, and its 
 
 | Original project file(s) | Java project equivalent |
 | --- | --- |
-| `backend/app.py` | `src/main/java/com/book2me/HotelServer.java` and `ApiHandler.java` |
+| `backend/app.py` | `jsp-frontend/src/main/java/com/book2me/servlet/Book2MeServlet.java`, `src/main/java/com/book2me/controller/ApiHandler.java`, and the feature controllers |
 | `backend/database.json` and Flask `seed_database()` | `src/main/java/com/book2me/JsonStore.java` using JDBC, plus first-run demo seeding |
 | `uitm_hotel.sql` | Preserved as-is; `java_schema_additions.sql` supplies fields/tables missing from the original SQL |
 | `server.ts` and `frontend/src/db.ts` | Replaced by the Java HTTP API and JDBC store |
 | `frontend/src/App.tsx`, `frontend/src/components/`, `frontend/src/assets/` | Retained as browser-side UI source; production files are under `src/main/resources/public/` |
 | `simulateFrontend/` and simulator hooks | Removed as requested |
 | Flask `requirements.txt` / `run.bat` / `run.sh` | Maven `pom.xml` and `com.book2me.HotelServer` |
+
+## Java package layout
+
+- `jsp-frontend/src/main/java/com/book2me/servlet/` contains `Book2MeServlet`, `Book2MeStartupListener`, and `ServletHttpExchange`.
+- `src/main/java/com/book2me/controller/` contains `ApiHandler`, `ApiController`, and the 12 feature controllers.
+- `src/main/java/com/book2me/model/` contains typed models for customers, bookings, payments, assets, staff operations, feedback, tickets, invoices, and logins.
+- `src/main/java/com/book2me/da/customer/` contains customer data-access classes and booking date rules.
+- `src/main/java/com/book2me/` contains shared storage and the optional standalone `HotelServer`.
+- A separate `domain` package has not been added. `JsonStore` still uses map-based rows internally, while customer DA methods convert key results to typed models.
 
 There are no Jinja templates in the archive; the original pages are React components.
 

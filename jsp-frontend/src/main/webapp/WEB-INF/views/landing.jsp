@@ -133,13 +133,13 @@
         <span class="text-[9px] uppercase font-black text-amber-600 tracking-widest block font-mono">&#9733; verified guest opinions</span>
         <h2 class="text-2xl sm:text-3xl font-sans font-black text-slate-900 tracking-tight">Customer Feedback &amp; Reviews</h2>
         <p class="text-slate-500 text-xs max-w-lg mx-auto">
-          Real stays, honest feedback. Read previous visitor logs straight from our registered guests.
+          Honest reviews from our past guests.
         </p>
       </div>
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div class="lg:col-span-12 space-y-4">
           <h3 class="text-xs font-black text-slate-900 tracking-wider uppercase border-b border-slate-100 pb-3 block">
-            Live Feedback Lodge (<span id="reviews-count">0</span> total)
+            Customers Feedback (<span id="reviews-count">0</span> total)
           </h3>
           <div id="reviews-loading" class="py-12 text-center text-slate-400 text-xs font-mono animate-pulse" hidden>Querying feedbacks...</div>
           <div id="reviews-empty-state" class="p-8 bg-slate-50 rounded-2xl border text-center text-slate-400 text-xs italic" hidden>No guest comments located.</div>

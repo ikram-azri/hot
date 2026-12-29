@@ -35,18 +35,11 @@ if not exist "%TOMCAT_HOME%\bin\startup.bat" (
 set "PATH=%JAVA_HOME%\bin;%MAVEN_HOME%\bin;%PATH%"
 cd /d "%PROJECT_DIR%"
 
-echo Building the backend...
-call "%MVN_CMD%" -q clean package
-if errorlevel 1 (
-    echo Backend build failed. See the Maven errors above.
-    goto failed
-)
-
 echo Building the JSP frontend...
 cd /d "%PROJECT_DIR%jsp-frontend"
-call "%MVN_CMD%" -q package
+call "%MVN_CMD%" -q clean package
 if errorlevel 1 (
-    echo JSP frontend build failed. See the Maven errors above.
+    echo Book2Me WAR build failed. See the Maven errors above.
     goto failed
 )
 
@@ -64,53 +57,29 @@ if errorlevel 1 (
     goto failed
 )
 
-echo.
-echo Checking the backend at http://127.0.0.1:5000 ...
-powershell -NoProfile -Command "try { $r = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:5000/api/assets/all' -TimeoutSec 3; if ($r.StatusCode -eq 200) { exit 0 } } catch {}; exit 1" >nul 2>&1
+echo Checking MySQL on port 3306...
+powershell -NoProfile -Command "if (Get-NetTCPConnection -State Listen -LocalPort 3306 -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }" >nul 2>&1
 if errorlevel 1 (
-    powershell -NoProfile -Command "if (Get-NetTCPConnection -State Listen -LocalPort 5000 -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }" >nul 2>&1
-    if not errorlevel 1 (
-        echo Port 5000 is already in use, but the Book2Me API did not respond.
-        echo Stop the other service using port 5000, then run this launcher again.
+    docker compose version >nul 2>&1
+    if errorlevel 1 (
+        echo MySQL is not listening on port 3306 and Docker is unavailable.
+        echo Start MySQL or Docker Desktop, then run this launcher again.
         goto failed
     )
-
-    powershell -NoProfile -Command "if (Get-NetTCPConnection -State Listen -LocalPort 3306 -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }" >nul 2>&1
+    echo Starting the MySQL database...
+    cd /d "%PROJECT_DIR%"
+    docker compose up -d db
     if errorlevel 1 (
-        docker compose version >nul 2>&1
-        if errorlevel 1 (
-            echo MySQL is not listening on port 3306 and Docker is unavailable.
-            echo Start MySQL or Docker Desktop, then run this launcher again.
-            goto failed
-        )
-        echo Starting the MySQL database...
-        docker compose up -d db
-        if errorlevel 1 (
-            echo Could not start MySQL. Check Docker Desktop and port 3306.
-            goto failed
-        )
-    ) else (
-        echo MySQL is already listening on port 3306; using the existing database.
+        echo Could not start MySQL. Check Docker Desktop and port 3306.
+        goto failed
     )
-
-    echo Starting the backend in a separate window...
-    start "Book2Me Backend" /D "%PROJECT_DIR%" cmd /k ""%MVN_CMD%" exec:java -Dexec.mainClass=com.book2me.HotelServer"
 ) else (
-    echo Backend is already running; keeping its existing database connection.
+    echo MySQL is already listening on port 3306; using the existing database.
 )
 
-echo Waiting for the backend API...
-for /L %%I in (1,1,45) do (
-    powershell -NoProfile -Command "try { $r = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:5000/api/assets/all' -TimeoutSec 2; if ($r.StatusCode -eq 200) { exit 0 } } catch {}; exit 1" >nul 2>&1
-    if not errorlevel 1 goto backend_ready
-    timeout /t 2 /nobreak >nul
+if exist "%PROJECT_DIR%.env" (
+    for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "MYSQL_ROOT_PASSWORD=" "%PROJECT_DIR%.env"`) do set "BOOK2ME_DB_PASSWORD=%%~B"
 )
-echo The backend did not become ready. Check the Book2Me Backend window for errors.
-goto failed
-
-:backend_ready
-echo Backend API is responding.
-cd /d "%PROJECT_DIR%"
 
 powershell -NoProfile -Command "if (Get-NetTCPConnection -State Listen -LocalPort 8081 -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }" >nul 2>&1
 if errorlevel 1 (
@@ -127,7 +96,7 @@ if errorlevel 1 (
 
 echo Waiting for the JSP frontend...
 for /L %%I in (1,1,45) do (
-    powershell -NoProfile -Command "try { $r = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8081/book2me-jsp-frontend/' -TimeoutSec 2; if ($r.StatusCode -eq 200) { exit 0 } } catch {}; exit 1" >nul 2>&1
+    powershell -NoProfile -Command "try { $r = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8081/book2me-jsp-frontend/api/assets/all' -TimeoutSec 2; if ($r.StatusCode -eq 200) { exit 0 } } catch {}; exit 1" >nul 2>&1
     if not errorlevel 1 goto frontend_ready
     timeout /t 2 /nobreak >nul
 )
@@ -139,10 +108,10 @@ goto failed
 echo.
 echo Book2Me is running:
 echo   JSP frontend: http://127.0.0.1:8081/book2me-jsp-frontend/
-echo   Backend API:  http://127.0.0.1:5000
+echo   Servlet API:  http://127.0.0.1:8081/book2me-jsp-frontend/api
 start "" "http://127.0.0.1:8081/book2me-jsp-frontend/"
 echo.
-echo Close this window when finished. The backend and Tomcat keep running.
+echo Close this window when finished. Tomcat and MySQL keep running.
 pause
 exit /b 0
 

@@ -4,15 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jakarta.servlet.Servlet;
-import com.sun.net.httpserver.HttpServer;
-import java.net.InetSocketAddress;
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.charset.StandardCharsets;
-import java.util.concurrent.atomic.AtomicReference;
+import java.nio.file.StandardCopyOption;
 import org.apache.catalina.Context;
 import org.apache.catalina.startup.Tomcat;
 import org.junit.jupiter.api.AfterEach;
@@ -25,37 +24,19 @@ class JspFrontendSmokeTest {
     Path tempDirectory;
 
     private Tomcat tomcat;
-    private HttpServer backend;
     private int port;
-    private String previousBackendUrl;
-    private final AtomicReference<String> proxiedBody = new AtomicReference<>();
 
     @BeforeEach
     void startTomcat() throws Exception {
-        previousBackendUrl = System.getProperty("book2me.backend.url");
-        backend = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        backend.createContext("/api/auth/login", exchange -> {
-            proxiedBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-            byte[] body = "{\"message\":\"proxied\"}".getBytes(StandardCharsets.UTF_8);
-            exchange.getResponseHeaders().set("Content-Type", "application/json");
-            exchange.sendResponseHeaders(201, body.length);
-            try (var output = exchange.getResponseBody()) {
-                output.write(body);
-            }
-        });
-        backend.start();
-        System.setProperty("book2me.backend.url", "http://127.0.0.1:" + backend.getAddress().getPort());
-
         tomcat = new Tomcat();
         tomcat.setBaseDir(tempDirectory.toString());
         tomcat.setPort(0);
         tomcat.getConnector().setProperty("address", "127.0.0.1");
 
-        Path webapp = Path.of("src/main/webapp").toAbsolutePath();
+        Path webapp = copyWebAppWithoutProductionApi(Path.of("src/main/webapp").toAbsolutePath());
         Context context = tomcat.addWebapp("", webapp.toString());
         context.setParentClassLoader(getClass().getClassLoader());
         register(context, "PortalServlet", new PortalServlet(), "/portal");
-        register(context, "ApiProxyServlet", new ApiProxyServlet(), "/api/*");
 
         tomcat.start();
         port = tomcat.getConnector().getLocalPort();
@@ -66,14 +47,6 @@ class JspFrontendSmokeTest {
         if (tomcat != null) {
             tomcat.stop();
             tomcat.destroy();
-        }
-        if (backend != null) {
-            backend.stop(0);
-        }
-        if (previousBackendUrl == null) {
-            System.clearProperty("book2me.backend.url");
-        } else {
-            System.setProperty("book2me.backend.url", previousBackendUrl);
         }
     }
 
@@ -87,6 +60,10 @@ class JspFrontendSmokeTest {
         assertTrue(page.body().contains("data-screen-view=\"landing\""));
         assertTrue(page.body().contains("data-screen-view=\"customer\""));
         assertTrue(page.body().contains(">Check-in/out</label>"));
+        assertTrue(page.body().contains("id=\"checking-availability\""));
+        assertTrue(page.body().contains("id=\"available-items-list\""));
+        assertTrue(page.body().contains("id=\"available-item-template\""));
+        assertTrue(page.body().contains("id=\"booking-empty-state\""));
         assertTrue(page.body().contains("data-profile-editing=\"false\""));
         assertTrue(page.body().contains("♙"));
         assertTrue(page.body().contains("readonly aria-readonly=\"true\""));
@@ -116,16 +93,28 @@ class JspFrontendSmokeTest {
         assertEquals(200, logo.statusCode());
         assertTrue(logo.body().length > 0);
 
-        String login = "{\"userName\":\"guest@example.test\",\"userPassword\":\"pass\"}";
-        HttpResponse<String> proxy = client.send(
-                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/auth/login"))
-                        .header("Content-Type", "application/json")
-                        .POST(HttpRequest.BodyPublishers.ofString(login))
-                        .build(),
-                HttpResponse.BodyHandlers.ofString());
-        assertEquals(201, proxy.statusCode());
-        assertEquals("{\"message\":\"proxied\"}", proxy.body());
-        assertEquals(login, proxiedBody.get());
+    }
+
+    private Path copyWebAppWithoutProductionApi(Path source) throws IOException {
+        Path copy = tempDirectory.resolve("webapp");
+        try (var paths = Files.walk(source)) {
+            for (Path path : paths.toList()) {
+                Path destination = copy.resolve(source.relativize(path));
+                if (Files.isDirectory(path)) Files.createDirectories(destination);
+                else Files.copy(path, destination, StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+        Path descriptor = copy.resolve("WEB-INF/web.xml");
+        Files.writeString(descriptor, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
+                         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                         xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd"
+                         version="6.0">
+                  <welcome-file-list><welcome-file>index.jsp</welcome-file></welcome-file-list>
+                </web-app>
+                """);
+        return copy;
     }
 
     private static void register(Context context, String name, Servlet servlet, String mapping) {

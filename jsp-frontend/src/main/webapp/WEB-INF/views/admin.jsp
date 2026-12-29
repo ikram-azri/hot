@@ -1,5 +1,5 @@
 <section id="screen-admin" data-screen-view="admin" hidden>
-<div class="min-h-screen bg-slate-50 flex font-sans antialiased text-slate-850">
+<div data-tab-scope class="min-h-screen bg-slate-50 flex font-sans antialiased text-slate-850">
   <div id="admin-sidebar-overlay" class="fixed inset-0 bg-slate-900/40 z-40 md:hidden transition-opacity hidden" data-action="close-sidebar"></div>
   <aside id="admin-sidebar" class="fixed inset-y-0 left-0 bg-slate-950 text-white w-64 z-50 transform md:transform-none md:opacity-100 md:sticky md:top-0 md:h-screen md:flex flex-col border-r border-slate-800 transition-transform duration-200 shrink-0 -translate-x-full md:translate-x-0">
     <div class="p-6 border-b border-slate-800 flex items-center justify-between">
@@ -20,7 +20,10 @@
       </div>
     </div>
     <nav class="flex-1 p-4 space-y-1.5 overflow-y-auto" aria-label="Admin sections">
-      <button type="button" data-tab="bookings" aria-current="page" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer transition-all bg-indigo-600 text-white shadow-md shadow-indigo-600/10">
+      <button type="button" data-tab="dashboard" aria-current="page" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer transition-all bg-indigo-600 text-white shadow-md shadow-indigo-600/10">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span>
+      </button>
+      <button type="button" data-tab="bookings" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-semibold cursor-pointer transition-all text-slate-400 hover:text-white hover:bg-slate-900/65">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Manage Bookings</span>
       </button>
       <button type="button" data-tab="payments" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-semibold cursor-pointer transition-all text-slate-400 hover:text-white hover:bg-slate-900/65">
@@ -56,32 +59,51 @@
           <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg>
         </div>
         <div>
-          <h2 id="admin-page-title" class="text-md font-sans font-bold tracking-tight text-slate-850 leading-tight">Manage Bookings</h2>
+          <h2 id="admin-page-title" class="text-md font-sans font-bold tracking-tight text-slate-850 leading-tight">Dashboard</h2>
           <span class="text-[10px] font-sans font-medium text-slate-400 uppercase tracking-wider block">Hotel Admin Dashboard</span>
         </div>
       </div>
     </header>
 
     <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <span class="block text-[10px] uppercase tracking-wider text-slate-400 font-bold">Active Bookings</span>
-          <span id="admin-metric-active-bookings" class="text-xl font-bold text-emerald-600 block mt-1">0 active reservations</span>
-        </div>
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <span class="block text-[10px] uppercase tracking-wider text-slate-400 font-bold">Enrolled Staffs</span>
-          <span id="admin-metric-staff" class="text-xl font-bold text-slate-700 block mt-1">0 Contract Staff</span>
-        </div>
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <span class="block text-[10px] uppercase tracking-wider text-slate-400 font-bold">Leaves Waiting</span>
-          <span id="admin-metric-leaves" class="text-xl font-bold text-rose-600 block mt-1">0 requests</span>
-        </div>
-      </div>
-
       <div id="admin-success" class="mb-6 p-4 bg-emerald-50 border-l-4 border-emerald-500 rounded-xl text-emerald-800 text-sm font-semibold hidden" role="status"></div>
       <div id="admin-error" class="mb-6 p-4 bg-red-50 border-l-4 border-red-500 rounded-xl text-red-800 text-sm font-semibold hidden" role="alert"></div>
 
-      <section id="admin-bookings" data-panel="bookings" class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+      <section id="admin-dashboard" data-panel="dashboard" class="space-y-4">
+        <p class="text-sm font-semibold text-slate-500">Click a card for more details</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <button type="button" data-action="open-admin-dashboard-tab" data-target-tab="bookings" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm text-left hover:border-indigo-200 hover:shadow-md transition">
+            <span class="block text-xs uppercase tracking-wider text-slate-400 font-bold">Bookings</span>
+            <span id="admin-metric-active-bookings" class="text-lg font-bold text-emerald-600 block mt-1">0 active reservations</span>
+            <span id="admin-dashboard-total-bookings" class="text-base font-bold text-slate-700 block mt-1">0 Total Bookings</span>
+          </button>
+          <button type="button" data-action="open-admin-dashboard-tab" data-target-tab="payments" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm text-left hover:border-indigo-200 hover:shadow-md transition">
+            <span class="block text-xs uppercase tracking-wider text-slate-400 font-bold">Payments</span>
+            <span id="admin-dashboard-total-payments" class="text-lg font-bold text-slate-700 block mt-1">0 Payments Total</span>
+          </button>
+          <button type="button" data-action="open-admin-dashboard-tab" data-target-tab="shifts" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm text-left hover:border-indigo-200 hover:shadow-md transition">
+            <span class="block text-xs uppercase tracking-wider text-slate-400 font-bold">Staff on Duty Today</span>
+            <span id="admin-dashboard-on-duty-count" class="text-lg font-bold text-slate-700 block mt-1">0 Staff Scheduled</span>
+            <span id="admin-dashboard-on-duty-list" class="mt-2 block space-y-1 text-sm font-semibold text-slate-800"></span>
+          </button>
+          <button type="button" data-action="open-admin-dashboard-tab" data-target-tab="attendance" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm text-left hover:border-indigo-200 hover:shadow-md transition">
+            <span class="block text-xs uppercase tracking-wider text-slate-400 font-bold">Attendance</span>
+            <span id="admin-dashboard-attendance-count" class="text-lg font-bold text-emerald-600 block mt-1">0 Clocked In</span>
+            <span id="admin-dashboard-attendance-list" class="mt-2 block space-y-1 text-sm font-semibold text-slate-800"></span>
+          </button>
+          <button type="button" data-action="open-admin-dashboard-tab" data-target-tab="staff" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm text-left hover:border-indigo-200 hover:shadow-md transition">
+            <span class="block text-xs uppercase tracking-wider text-slate-400 font-bold">Enrolled Staff</span>
+            <span id="admin-metric-staff" class="text-lg font-bold text-slate-700 block mt-1">0 Contract Staff</span>
+          </button>
+          <button type="button" data-action="open-admin-dashboard-tab" data-target-tab="leaves" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm text-left hover:border-indigo-200 hover:shadow-md transition">
+            <span class="block text-xs uppercase tracking-wider text-slate-400 font-bold">Leaves Waiting</span>
+            <span id="admin-metric-leaves" class="text-lg font-bold text-rose-600 block mt-1">0 requests</span>
+            <span id="admin-dashboard-leaves-list" class="mt-2 block space-y-1 text-sm font-semibold text-slate-800"></span>
+          </button>
+        </div>
+      </section>
+
+      <section id="admin-bookings" data-panel="bookings" class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm hidden">
         <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <h3 class="font-sans text-lg font-bold text-slate-800 flex items-center gap-2">
             <svg class="w-5 h-5 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Hotel UiTM Reservations List

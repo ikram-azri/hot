@@ -1,0 +1,4 @@
+<%-- <<view>> :BookingHistoryForm (Profile) --%><div id="profile-booking-history-view" data-profile-view="booking_history" hidden>
+          <button type="button" data-action="profile-subview" data-subview="main" class="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-slate-900 transition bg-white border border-slate-200 px-3 py-1.5 rounded-xl shadow-xs cursor-pointer">&larr; Back to Profile</button>
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4 mt-4"><h3 class="text-md font-sans font-bold text-slate-800 flex items-center gap-2">Complete Reservations History</h3><div id="profile-booking-history-list" class="overflow-x-auto" data-list="profile-bookings"></div></div>
+        </div>
